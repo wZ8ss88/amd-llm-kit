@@ -68,19 +68,22 @@ def read_vram() -> list[tuple[str, float, float]]:
     # older rocm-smi: text output
     proc = subprocess.run([exe, "--showmeminfo", "vram"],
                           capture_output=True, text=True, timeout=20)
-    total = used = None
+    if proc.returncode:
+        raise RuntimeError(f"rocm-smi exited with code {proc.returncode}")
+    # Values may be grouped by measurement rather than device. In particular
+    # "Total Used Memory" is USED; don't pair readings across GPUs.
+    text_rows = {}
+    pattern = re.compile(r"GPU\[(\d+)\]\s*:\s*VRAM\s+(Total Used|Used|Total) Memory"
+                         r"(?:\s*\(B\))?\s*:\s*(\d+)\s*$", re.IGNORECASE)
     for line in proc.stdout.splitlines():
-        m = re.search(r"GPU\[(\d+)\].*(Total|Used).*?(\d+)", line)
-        if not m:
-            continue
-        card = f"card{m.group(1)}"
-        if m.group(2) == "Total":
-            total = float(m.group(3))
-        else:
-            used = float(m.group(3))
-        if total is not None and used is not None:
-            cards.append((card, used, total))
-            total = used = None
+        match = pattern.search(line)
+        if match:
+            card = "card" + match[1]
+            key = "used" if "used" in match[2].lower() else "total"
+            text_rows.setdefault(card, {})[key] = float(match[3])
+    for card, record in text_rows.items():
+        if record.get("total", 0) > 0 and "used" in record:
+            cards.append((card, record["used"], record["total"]))
     if not cards:
         raise RuntimeError("could not parse rocm-smi output")
     return cards

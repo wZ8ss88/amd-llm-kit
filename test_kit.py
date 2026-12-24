@@ -167,7 +167,8 @@ class TestBench(unittest.TestCase):
             code = bench.main(["--base-url", base, "--model", "m", "--requests", "2",
                                "--concurrency", "2", "--warmup", "0", "--json", out])
             self.assertEqual(code, 0)
-            data = json.load(open(out, encoding="utf-8"))
+            with open(out, encoding="utf-8") as fh:
+                data = json.load(fh)
         self.assertEqual(data["summary"]["requests"], 2)
         self.assertEqual(data["summary"]["failed"], 0)
         self.assertEqual(data["summary"]["counted"], "usage")

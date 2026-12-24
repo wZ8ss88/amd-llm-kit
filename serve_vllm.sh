@@ -81,5 +81,10 @@ if [ -n "${EXTRA_ARGS:-}" ]; then
 fi
 
 echo
-echo "== starting: vllm ${args[*]} =="
+if [ -n "${BENCH_ENV_OUT:-}" ]; then
+  python3 "$here/capture_launch.py" "$BENCH_ENV_OUT" "${args[@]}"
+fi
+
+# Extra arguments may carry private values. Do not echo the whole command.
+echo "== starting vLLM =="
 exec vllm "${args[@]}"
